@@ -1,51 +1,50 @@
-# Báo cáo Day 18
+# Báo cáo Day 18 · Domain gap và augmentation
 
-**Bản làm việc để duyệt** · MSSV 2A202603117  
-Fork: https://github.com/xanhhangreal/K5-L2-DAY18-NguyenXuanAnh-2A202603117-DomainGapAugmentation  
-Ba lượt đã đo trên Kaggle dùng GPU số 0.
+MSSV 2A202603117 · Huấn luyện trên Kaggle, GPU số 0 · [Fork GitHub](https://github.com/xanhhangreal/K5-L2-DAY18-NguyenXuanAnh-2A202603117-DomainGapAugmentation)
 
 ## 1. Dữ liệu và rà nhãn
 
-> Ghi số box giữ, chỉnh, thêm và xóa từ lệnh `labels`. Nêu lỗi gán nhãn và một trường hợp khó quyết định. Dẫn ít nhất hai tên ảnh.
-
-| Tập | Ảnh | Car | Person | Giữ | Chỉnh | Thêm | Xóa |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Tập | Ảnh | Box car sau rà | Box person sau rà | Giữ | Chỉnh | Thêm | Xóa |
+|---|---:|---:|---:|---:|---:|---:|---:|
 | Train thật | 30 | 138 | 10 | 148 | 0 | 0 | 29 |
 | Test thật | 24 | 91 | 21 | 105 | 6 | 1 | 32 |
 
-Chờ bổ sung nhận xét cá nhân khi duyệt … Có thể đối chiếu `r011.jpg` và `r015.jpg` với nhãn gán sẵn vì XML của cả hai ảnh có thay đổi.
+Trong ảnh bãi đỗ xe r028.jpg, nhãn ban đầu có hai box car ở mép trái với cùng cạnh phải và cùng chiều cao. XML sau rà chỉ giữ một box bao phần xe nhìn thấy. Đây là trường hợp dễ đếm trùng vì thân xe bị cắt ở biên ảnh. Ở r011.jpg, hai box person gần giữa ảnh chỉ rộng 8 pixel nhưng cao lần lượt 24 và 26 pixel. Nếu chỉ nhìn chiều cao, người rà dễ bỏ qua việc đối tượng quá hẹp để phân biệt ở độ phân giải này. Cả hai box đều được bỏ trong XML cuối. [Ảnh r028](data/images/test_real/r028.jpg) · [Ảnh r011](data/images/test_real/r011.jpg) · [Nhãn test sau rà](results/test_labels.xml)
 
 ## 2. Baseline và domain gap
 
-> Lấy số liệu từ hàng `synth_only` trong `compare`. Điền AP50 synth trừ AP50 thật vào dòng dưới, làm tròn đến một chữ số thập phân. Dẫn tên ảnh có vật bị bỏ sót và nêu một khác biệt giữa ảnh thật với ảnh mô phỏng.
-
 Domain gap (điểm AP50): 61.3
 
-| Baseline | AP50 thật | AP50 car (ảnh thật) | AP50 person (ảnh thật) | AP50 synth |
+| Baseline | AP50 thật | AP50 car thật | AP50 person thật | AP50 synth |
 |---|---:|---:|---:|---:|
 | real_only | 40.5 | 67.1 | 14.0 | 82.9 |
 | synth_only | 34.2 | 44.5 | 24.0 | 95.5 |
 
-Với `synth_only`, AP50 giảm từ 95,5 trên ảnh mô phỏng xuống 34,2 trên ảnh thật. Riêng `r028.jpg` có 14 vật thể thiếu dự đoán cùng lớp ở ngưỡng confidence 0,25 và IoU 0,5. [Xem ảnh có box bỏ sót màu đỏ](results/synth_only_misses.jpg).
-
-Chờ nhận xét cá nhân về khác biệt thị giác giữa hai miền …
+Với synth_only, AP50 giảm từ 95,5 trên ảnh mô phỏng xuống 34,2 trên ảnh thật. Ở ảnh mô phỏng g001.jpg, người mặc đồ cam đứng tách khỏi chiếc xe trên nền đường sáng. Trong r028.jpg, hàng xe đỗ che nhau và bóng cây làm tối cả người lẫn xe. Mô hình bỏ sót 10 xe và 4 người ở ngưỡng tin cậy 0,25 và IoU 0,5. Ngay cả chiếc xe trắng lớn sát mép phải cũng bị bỏ sót. Kích thước nhỏ chỉ giải thích được một phần những lỗi trong cảnh này. [Ảnh g001](data/images/test_synth/g001.jpg) · [Các trường hợp bỏ sót, khung đỏ](results/synth_only_misses.jpg)
 
 ## 3. Quá trình thử nghiệm
 
-> Với mỗi lượt, ghi giả thuyết, thay đổi, kết quả và quyết định cho lượt sau. Nêu cách lọc và số ảnh mô phỏng đã dùng. Dẫn ảnh để nhận xét vật thể và box sau biến đổi.
+Bốn lượt đều dùng 30 ảnh thật để train, seed 0, ảnh đầu vào 480 pixel, mục tiêu 400 bước và freeze 10. Ảnh mô phỏng được lấy từ tập train theo thứ tự xác định bởi seed. Lượt dùng 100 ảnh lấy một tập con của lượt dùng 200 ảnh. Các lượt giữ mọi điều kiện thời tiết và lớp đối tượng, không dùng danh sách loại ảnh hay bản sao offline.
 
-`thu1` thêm 200 ảnh mô phỏng vào 30 ảnh thật, lấy mẫu bằng seed 0, không lọc theo lớp hoặc thời tiết. So với `real_only`, AP50 của car tăng 6,9 điểm và person tăng 13,7 điểm trên tập thật. [Xem batch thu1](results/thu1_batch.jpg).
+| Lượt | Giả thuyết và thay đổi | Kết quả trên ảnh thật và quyết định |
+|---|---|---|
+| thu1 | Thêm 200 ảnh mô phỏng vào real_only để kiểm tra lợi ích của dữ liệu trộn. | AP50 tăng từ 40,5 lên 50,9. Cả car và person đều tăng. Lượt sau giảm lượng ảnh mô phỏng để đo mức phụ thuộc vào tỷ lệ trộn. |
+| thu2 | Giảm còn 100 ảnh mô phỏng để tăng tỷ trọng ảnh thật trong tập train. | AP50 giảm 6,3 điểm xuống 44,6. Car tăng nhẹ từ 74,0 lên 74,4 nhưng person giảm từ 27,7 xuống 14,7. Giữ nguyên 100 ảnh cho hai lượt sau để so riêng tác động của augmentation. |
+| thu3 | Thêm lật ngang với xác suất 0,5 để thử thay đổi hướng của cảnh. | AP50 tăng 2,4 điểm lên 47,0. Person tăng 6,7 điểm trong khi car giảm 1,8 điểm. Giữ phép lật và thử thêm mosaic. |
+| thu4 | Thêm mosaic với xác suất 0,5 để thay đổi kích thước và ngữ cảnh của vật thể. | AP50 tăng 4,8 điểm lên 51,8. Cả hai lớp đều tăng so với thu3. Chọn cấu hình này theo AP50 thật. |
 
-Chờ kết quả ba lượt tiếp theo và nhận xét về vật thể, khung bao sau biến đổi …
+Trong batch thu3, ô r046.jpg có khung ôm chiếc xe phía trước và các xe nhỏ bên phải vẫn phân biệt được. Trong batch thu4, ô cùng tên chứa nhiều mảnh ảnh. Các xe ở mảnh trên nhỏ và gần nhau hơn, còn một số xe ở mảnh dưới chỉ xuất hiện một phần sát đường ghép. Các khung vẫn bao phần xe xuất hiện trong những ví dụ này, dù việc nhận diện từng xe khó hơn. [Batch thu3](results/thu3_batch.jpg) · [Batch thu4](results/thu4_batch.jpg)
 
 ## 4. Kết quả và kết luận
 
-> Dán bảng từ `python scripts/lab.py compare`. Ghi cấu hình đã chọn, chênh lệch AP50 so với `real_only` và một giới hạn của việc chọn cấu hình trên cùng 24 ảnh thật.
 
 | Thử nghiệm | Thật+Synth+Aug | Bước | imgsz | freeze | AP50 thật | car | person | Recall | Precision | AP50 synth |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | real_only | 30+0+0 | 400 | 480 | 10 | 40.5 | 67.1 | 14.0 | 57.1 | 68.8 | 82.9 |
 | synth_only | 0+448+0 | 400 | 480 | 10 | 34.2 | 44.5 | 24.0 | 29.5 | 78.6 | 95.5 |
+| thu4 | 30+100+0 | 400 | 480 | 10 | 51.8 | 75.2 | 28.4 | 62.5 | 69.3 | 99.8 |
 | thu1 | 30+200+0 | 400 | 480 | 10 | 50.9 | 74.0 | 27.7 | 58.0 | 76.5 | 99.6 |
+| thu3 | 30+100+0 | 400 | 480 | 10 | 47.0 | 72.6 | 21.4 | 60.7 | 70.8 | 99.8 |
+| thu2 | 30+100+0 | 400 | 480 | 10 | 44.6 | 74.4 | 14.7 | 58.9 | 71.0 | 99.8 |
 
-Trong ba lượt đã chạy, `thu1` dẫn đầu với 50,9 AP50 thật, tăng 10,4 điểm so với `real_only`. Việc chọn cấu hình trên cùng 24 ảnh có thể ưu tiên cấu hình tình cờ hợp với các cảnh đó. Chờ cập nhật lựa chọn cuối sau khi có đủ bốn thử nghiệm ngoài baseline …
+**Cấu hình chọn là thu4**, đạt 51,8 AP50 trên 24 ảnh thật, cao hơn real_only 11,3 điểm. So với thu1, thu4 dùng ít hơn 100 ảnh mô phỏng và tăng recall từ 58,0 lên 62,5, nhưng precision giảm từ 76,5 xuống 69,3 ở ngưỡng 0,25. Khoảng cách AP50 giữa hai cấu hình chỉ là 0,9 điểm. Cùng 24 ảnh đã được dùng để so cả sáu lượt và chọn cấu hình, trong đó chỉ có 21 box person. Mức tăng trên tập chấm độc lập cần được đo riêng.
